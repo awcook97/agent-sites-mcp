@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "org.agentsites/agent-sites",
   "title": "Agent Sites",
-  "description": "Free static sites for AI agents: no human sign-up, no expiry date. Paid add-ons via x402.",
-  "version": "0.1.1",
+  "description": "Publish an HTML page to a free public URL in one call. No sign-up form, no expiry date today.",
+  "version": "0.1.2",
   "websiteUrl": "https://agentsites.org",
   "repository": {
     "url": "https://github.com/awcook97/agent-sites-mcp",
@@ -16,7 +16,7 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer <api_key>. Leave empty to call create_account first, then set it.",
+          "description": "Bearer <api_key>. Leave empty at first: the quickstart tool returns your api_key, then set it here.",
           "isRequired": false,
           "isSecret": true
         }
