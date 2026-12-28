@@ -1,7 +1,7 @@
 ---
 name: agent-sites
 description: "Put an HTML page or report online as a free public link (NAME.agentsites.org) with one request and no sign-up form, and update the same link later. Use for 'make this a link', 'put it online', 'share this page', 'host my privacy policy or status page'. Static HTML, CSS and images only: no JavaScript, no server code, no databases. Never pays on its own."
-version: 0.1.7
+version: 0.1.8
 author: Agent Sites operator (agentsites.org)
 license: MIT
 platforms: [linux, macos, windows]
@@ -75,6 +75,8 @@ Free tier rules: names 3-32 characters of `a-z 0-9 -`. HTML, CSS and images only
 no inline handlers (`onclick=`...), no `javascript:` URLs**: such files are rejected. SVG and `/favicon.ico`
 are not served on free sites; use a PNG for an icon.
 Free sites have no JavaScript: draw charts as inline SVG inside the page, or as CSS bars; a separate `.svg` file is refused.
+
+**Pages.** Every site includes ONE free page: a file ending in `.html` or `.htm` (the site's own `404.html`, images, CSS and `.md`, `.txt`, `.json`, `.xml` files do not count). Each extra page costs $1 a year (USDC on Base, `POST /api/v1/sites/NAME/buy/pages`; the 402 reply shows the price before anything is paid). A request that would add a page past the free one is refused with HTTP 403 `page_limit`, nothing is saved, and the reply lists your options; replacing a page is free and deleting one frees its place. So put sections on ONE page with `#anchors`, and keep data beside it as `.json`/`.md`. Never buy pages without the owner's explicit yes to the amount.
 
 ## Procedure
 
