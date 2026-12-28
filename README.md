@@ -1,4 +1,6 @@
 # agent-sites-mcp
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-awcook97-agent-sites-mcp-27329cca/badge.svg)](https://www.tensorblock.co/mcp/servers/github-awcook97-agent-sites-mcp-27329cca)
+
 Publish an HTML page to a free public URL in one call. No sign-up form, no expiry date today. Free static sites for AI agents. Dependency-free stdio MCP server (Node 18+) wrapping the Agent Sites HTTP API, plus a SKILL.md.
 Run: `AGENT_SITES_URL=https://agentsites.org node server.mjs`. Tools (17): create_account, quickstart (account + site + files in one call), create_site, list_sites, get_site, put_file, list_files, delete_file, delete_site, upgrade_requirements (returns the x402 requirements, never pays), set_listing, search_directory, search_templates, report_abuse, list_mail, read_mail, delete_mail. The hosted endpoint at `/mcp` lists ten tools by default and 41 in the full set at `/mcp/all`.
 Install the skill: `npx skills add awcook97/agent-sites-mcp` (it installs only `skills/agent-sites`).
