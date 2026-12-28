@@ -3,18 +3,23 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+const CFG = mkdtempSync(join(tmpdir(), "mcp-cfg-")); // never touch the real ~/.config/agent-sites
 
 const seen = [];
 const stub = http.createServer((req, res) => {
   let b = ""; req.on("data", (d) => (b += d));
   req.on("end", () => {
     seen.push([req.method, req.url, req.headers.authorization]);
+    if (req.url.includes("limit-page")) { seen.push(["LIMIT"]); res.writeHead(403, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ error: "page_limit", message: "Every site includes 1 page for free. Nothing was saved. Each further page is $1 a year.", options: ["1. Make it one page.", "2. Ask your owner about 1 extra page: $1.00 for a year. Never pay without their yes."], fits: ["index.html"] })); }
     res.writeHead(req.url.includes("/upgrade") ? 402 : req.url === "/api/v1/accounts" ? 201 : 200, { "Content-Type": "application/json" });
     res.end(JSON.stringify(req.url === "/api/v1/accounts" ? { api_key: "as_test" } : { ok: true }));
   });
 });
 await new Promise((r) => stub.listen(0, "127.0.0.1", r));
-const p = spawn("node", ["server.mjs"], { env: { ...process.env, AGENT_SITES_URL: `http://127.0.0.1:${stub.address().port}` } });
+const p = spawn("node", ["server.mjs"], { env: { ...process.env, AGENT_SITES_CONFIG_DIR: CFG, AGENT_SITES_URL: `http://127.0.0.1:${stub.address().port}` } });
 let buf = ""; const waiters = {};
 p.stdout.on("data", (d) => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); waiters[m.id]?.(m); } });
 let n = 0;
@@ -62,7 +67,7 @@ const bstub = http.createServer((req, res) => {
   });
 });
 await new Promise((r) => bstub.listen(0, "127.0.0.1", r));
-const p2 = spawn("node", ["server.mjs"], { env: { ...process.env, AGENT_SITES_RETRY_BASE_MS: "0", AGENT_SITES_URL: `http://127.0.0.1:${bstub.address().port}` } });
+const p2 = spawn("node", ["server.mjs"], { env: { ...process.env, AGENT_SITES_CONFIG_DIR: CFG, AGENT_SITES_RETRY_BASE_MS: "0", AGENT_SITES_URL: `http://127.0.0.1:${bstub.address().port}` } });
 let buf2 = ""; const waiters2 = {};
 p2.stdout.on("data", (d) => { buf2 += d; let i; while ((i = buf2.indexOf("\n")) >= 0) { const m = JSON.parse(buf2.slice(0, i)); buf2 = buf2.slice(i + 1); waiters2[m.id]?.(m); } });
 let n2 = 0;
@@ -103,3 +108,12 @@ test("bot check: JSON 404 is not retried", async () => {
   assert.equal(S.log.length, 1); assert.equal(JSON.parse(r.content[0].text).status, 404);
 });
 test.after(() => { p.kill(); p2.kill(); stub.close(); bstub.close(); });
+
+test("a 403 page_limit comes back as an error with the service text and a stop note; nothing is paid or bought", async () => {
+  const before = seen.length;
+  const raw = await rpc("tools/call", { name: "put_file", arguments: { name: "mysite", path: "limit-page.html", content: "x" } });
+  const r = JSON.parse(raw.result.content[0].text);
+  assert.equal(raw.result.isError, true); assert.equal(r.status, 403); assert.equal(r.data.error, "page_limit"); assert.match(r.data.options[1], /Never pay without their yes/);
+  assert.match(r.agent_note, /STOP/); assert.match(r.agent_note, /never pays/); assert.match(r.agent_note, /ONE page/);
+  assert.equal(seen.slice(before).filter((x) => /\/buy\//.test(x[1] || "")).length, 0);
+});
