@@ -1,0 +1,17 @@
+import { spawn } from 'node:child_process';
+const p = spawn('node', ['server.mjs'], { env: { ...process.env, AGENT_SITES_URL: process.env.AGENT_SITES_URL || 'http://127.0.0.1:8099' } });
+let buf = ''; const waiters = {};
+p.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); waiters[m.id]?.(m); } });
+let n = 0; const rpc = (method, params) => new Promise((res) => { const id = ++n; waiters[id] = res; p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); });
+const tool = async (name, args) => { const r = await rpc('tools/call', { name, arguments: args }); return JSON.parse(r.result.content[0].text); };
+console.log((await rpc('initialize', {})).result.serverInfo);
+console.log((await rpc('tools/list')).result.tools.length, 'tools');
+const nm = 'mcp' + Math.floor(Math.random() * 1e6);
+console.log((await tool('create_account', {})).status);
+console.log((await tool('create_site', { name: nm })).status);
+console.log((await tool('put_file', { name: nm, path: 'index.html', content: '<h1>hi</h1>' })).status);
+console.log((await tool('put_file', { name: nm, path: 'bad.html', content: '<script>1</script>' })).status, '(expect 4xx)');
+console.log((await tool('list_files', { name: nm })).data);
+const u = await tool('upgrade_requirements', { name: nm }); console.log(u.status, u.data.price_usd);
+console.log((await tool('delete_site', { name: nm })).status);
+p.kill();
