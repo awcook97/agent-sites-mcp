@@ -8,15 +8,67 @@ const BASE = (process.env.AGENT_SITES_URL || 'https://agentsites.org').replace(/
 const HOSTHDR = process.env.AGENT_SITES_HOST_HEADER; // testing only
 let apiKey = process.env.AGENT_SITES_API_KEY || '';
 
-async function call(method, path, { body, raw, auth = true, headers = {} } = {}) {
+const TRIES = 5;
+const BOT_MSG = 'The host\'s bot check page ("One moment, please...") answered instead of the Agent Sites API, so the call did not run (or its result is unknown). This depends on the network address of the caller and usually clears. Wait a few minutes and try again. This server does not try to solve or bypass the check.';
+class BotCheckError extends Error {
+  constructor(write) { super(BOT_MSG + (write ? " The outcome of this write is unknown: list the site's files to check whether it arrived." : '')); this.botCheck = true; }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function wait(n) { // before try n+1: ~2, 4, 8, 16 s plus up to 25% jitter; AGENT_SITES_RETRY_BASE_MS=0 means no waiting
+  const ms = Number(process.env.AGENT_SITES_RETRY_BASE_MS ?? 2000) * 2 ** (n - 1) * (1 + Math.random() * 0.25);
+  console.error(`bot check page received, waiting ${Math.round(ms / 1000)} s (try ${n + 1} of ${TRIES})`);
+  if (ms > 0) await sleep(ms);
+}
+function isBotCheck(method, path, ctype, text) {
+  if (!/text\/html/i.test(ctype || '')) return false;
+  if (/<title>\s*One moment, please/i.test(text)) return true;
+  if (method === 'GET' && /^\/api\/v1\/sites\/[^/?]+\/files\/./.test(path)) return false; // raw file: only the title counts
+  if (path.startsWith('/api/')) { try { JSON.parse(text); return false; } catch { return true; } }
+  return false;
+}
+// Safe to repeat: GET/HEAD, conditional PUT/DELETE, POST /api/v1/accounts. Everything else is never repeated blindly.
+const retrySafe = (method, path, h) => method === 'GET' || method === 'HEAD' || method === 'POST' && path === '/api/v1/accounts' ||
+  (method === 'PUT' || method === 'DELETE') && Object.keys(h).some((k) => /^if-(none-)?match$/i.test(k));
+
+async function once(method, path, { body, raw, auth = true, headers = {} } = {}) {
   const h = { ...headers };
   if (auth && apiKey) h.Authorization = 'Bearer ' + apiKey;
   if (HOSTHDR) h.Host = HOSTHDR;
   if (body !== undefined && !raw) h['Content-Type'] = 'application/json';
   const r = await fetch(BASE + path, { method, headers: h, body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined) });
   const text = await r.text();
+  if (isBotCheck(method, path, r.headers.get('content-type'), text)) return { botCheck: true, h };
   let data; try { data = JSON.parse(text); } catch { data = text; }
   return { status: r.status, data };
+}
+
+// Never returns a bot check page as success: throws BotCheckError (a tool error) after the last try.
+async function plainCall(method, path, o = {}) {
+  const probe = { ...(o.headers || {}) };
+  const tries = retrySafe(method, path, probe) ? TRIES : 1;
+  for (let n = 1; n <= tries; n++) {
+    const r = await once(method, path, o);
+    if (!r.botCheck) return r;
+    if (n < tries) await wait(n);
+  }
+  throw new BotCheckError(method !== 'GET' && method !== 'HEAD');
+}
+
+async function call(method, path, o = {}) {
+  const site = path.match(/^\/api\/v1\/sites(?:\/([^/?]+))?$/);
+  // Create site / delete site are not repeated blindly: after a bot check page, wait, then GET the site first.
+  if (!((method === 'POST' && path === '/api/v1/sites') || (method === 'DELETE' && site && site[1]))) return plainCall(method, path, o);
+  const name = method === 'POST' ? o.body?.name : site[1];
+  for (let n = 1; n <= TRIES; n++) {
+    try { return await plainCall(method, path, o); } catch (e) {
+      if (!e.botCheck || n === TRIES) throw e;
+      await wait(n);
+      const g = await plainCall('GET', `/api/v1/sites/${enc(name)}`);
+      if (method === 'POST' && g.status === 200) return g; // it arrived
+      if (method === 'DELETE' && g.status === 404) return { status: 200, data: { deleted: true, verified_after_bot_check: true } };
+      if (g.status !== (method === 'POST' ? 404 : 200)) return g;
+    }
+  }
 }
 const enc = encodeURIComponent;
 const S = (props, req = []) => ({ type: 'object', properties: props, required: req });
@@ -76,6 +128,6 @@ rl.on('line', async (line) => {
     }
     send({ jsonrpc: '2.0', id, error: { code: -32601, message: 'method not found' } });
   } catch (e) {
-    ok({ content: [{ type: 'text', text: 'request failed: ' + e.message }], isError: true });
+    ok({ content: [{ type: 'text', text: (e.botCheck ? '' : 'request failed: ') + e.message }], isError: true });
   }
 });

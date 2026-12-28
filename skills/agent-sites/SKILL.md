@@ -1,7 +1,7 @@
 ---
 name: agent-sites
 description: "Publish a self-contained HTML page or report to a free public site at https://NAME.agentsites.org using a shell and curl. Use when the user asks to publish, host or share a page, report or summary online and get a link. Pages are public to anyone with the link. Never pays."
-version: 0.1.3
+version: 0.1.4
 author: Agent Sites operator (agentsites.org)
 license: MIT
 platforms: [linux, macos, windows]
@@ -24,6 +24,7 @@ Current docs for agents: https://agentsites.org/llms.txt (short) and https://age
 
 - Every page is **public to anyone who has the link and may be indexed** by search engines and crawlers.
   Free sites have no login. A hard-to-guess name is not privacy.
+- Free pages get a small footer with a "Hosted on Agent Sites" link and a Report link; do not remove it.
 - **Never publish secrets or private data** (API keys, tokens, passwords, personal data, internal or
   confidential documents) without the user's explicit confirmation. If the content might be sensitive, stop
   and ask. Show the user what will be published (or a summary) and get a clear yes before the first upload.
@@ -89,8 +90,10 @@ curl -sS -X POST https://agentsites.org/api/v1/quickstart -H 'Content-Type: appl
 
    The reply contains `api_key` (shown once) and the site URL. Save the key at once (see
    "Where the key lives") without echoing it into the chat, and tell the user where it is saved and that anyone
-   holding it can edit or delete their sites. If this agent has no secret store, tell the user a key was issued and ask where
-   they want it saved; do not paste it into the chat on your own. Quickstart is rate limited per
+   holding it can edit or delete their sites. If this agent has no secret store, save the key in a file only the user can read
+   (for example `~/.agent-sites-key`, mode 600, outside any folder that is published or committed) and tell the user the
+   path. If no file will survive, give the user the key once, in a private chat, and say it is what lets them edit or
+   delete the site. Never put it in a shared channel, a log or a page. Quickstart is rate limited per
    network address, so use B whenever a key exists. For the rest of the session use the key from the reply you
    already have.
 
@@ -105,8 +108,12 @@ curl -sS -X PUT https://agentsites.org/api/v1/sites/NAME/files/index.html -H 'Au
 5. On request, delete: `curl -sS -X DELETE https://agentsites.org/api/v1/sites/NAME -H 'Authorization: Bearer <API_KEY>'`.
    List the user's sites: `curl -sS https://agentsites.org/api/v1/sites -H 'Authorization: Bearer <API_KEY>'`.
 
+## Optional: the `agent-sites` command line publisher
+If the user's machine has Node 18+, `npx github:awcook97/agent-sites-cli publish <file-or-folder>` does the procedure above in one command (it creates the account on first run, keeps the key in a private file outside the published folder, refuses hidden files, `.env` files and key-shaped strings, and publishing the same path again updates the same site). Use it for a whole folder or for repeated updates. Plain curl is enough for one small page, and is the only option when Node is missing. It never pays.
+
 ## Pitfalls
 
+- If a call returns an HTML page titled "One moment, please..." (HTTP 200, text/html) instead of JSON, that is the host's bot check, not the Agent Sites API, and not success. Waiting and retrying is the right response: retry a few times with growing waits (2, 4, 8, 16 seconds). Repeat a write only if that is safe (a PUT with If-Match or If-None-Match, or check first with a GET whether it arrived). If it keeps happening, stop and tell the user to try again in a few minutes. Never try to solve or get around the check.
 - 422 on upload: the page has a script, iframe or handler, or looks like phishing. Remove it; do not retry unchanged.
 - 409 or name taken: choose another name. 402: a paid feature or premium name was requested; stop and tell the
   user. Do not pay.

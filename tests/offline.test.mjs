@@ -38,4 +38,68 @@ test("mail tools hit the mail paths", async () => {
   await tool("list_mail", { name: "mysite" }); await tool("read_mail", { name: "mysite", id: 7 }); await tool("delete_mail", { name: "mysite" });
   assert.deepEqual(seen.slice(-3).map((s) => s[1]), ["/api/v1/sites/mysite/mail?after=0", "/api/v1/sites/mysite/mail/7", "/api/v1/sites/mysite/mail"]);
 });
-test.after(() => { p.kill(); stub.close(); });
+
+// Bot check handling: second stub (counter-based mode) and a second server process.
+const PAGE = "<html><head><title>One moment, please...</title></head><body>checking</body></html>";
+let S = { bcLeft: 0, always: false, landThenBc: false, sites: new Set(), log: [] };
+const reset = (o = {}) => (S = { bcLeft: 0, always: false, landThenBc: false, sites: new Set(), log: [], ...o });
+const bstub = http.createServer((req, res) => {
+  let b = ""; req.on("data", (d) => (b += d));
+  req.on("end", () => {
+    S.log.push(req.method);
+    const page = () => { res.writeHead(200, { "Content-Type": "text/html" }); res.end(PAGE); };
+    if (S.always) return page();
+    const landed = ["POST", "DELETE"].includes(req.method) && S.landThenBc && !S.log.slice(0, -1).includes(req.method);
+    if (!landed && S.bcLeft > 0) { S.bcLeft--; return page(); }
+    const parts = req.url.split("/"); let out = [200, { ok: true }];
+    if (req.url === "/api/v1/sites" && req.method === "POST") { S.sites.add(JSON.parse(b).name); out = [201, { name: JSON.parse(b).name }]; }
+    else if (parts.length === 5 && parts[3] === "sites") {
+      const ok = S.sites.has(parts[4]); if (req.method === "DELETE") S.sites.delete(parts[4]);
+      out = ok || (req.method === "DELETE" && landed) ? [200, { name: parts[4] }] : [404, { error: "not_found" }];
+    } else if (req.url === "/api/v1/boom") out = [500, { error: "boom" }];
+    if (landed) return page();
+    res.writeHead(out[0], { "Content-Type": "application/json" }); res.end(JSON.stringify(out[1]));
+  });
+});
+await new Promise((r) => bstub.listen(0, "127.0.0.1", r));
+const p2 = spawn("node", ["server.mjs"], { env: { ...process.env, AGENT_SITES_RETRY_BASE_MS: "0", AGENT_SITES_URL: `http://127.0.0.1:${bstub.address().port}` } });
+let buf2 = ""; const waiters2 = {};
+p2.stdout.on("data", (d) => { buf2 += d; let i; while ((i = buf2.indexOf("\n")) >= 0) { const m = JSON.parse(buf2.slice(0, i)); buf2 = buf2.slice(i + 1); waiters2[m.id]?.(m); } });
+let n2 = 0;
+const rpc2 = (method, params) => new Promise((res) => { const id = ++n2; waiters2[id] = res; p2.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n"); });
+const call2 = async (name, args) => (await rpc2("tools/call", { name, arguments: args })).result;
+
+test("bot check: retried GET succeeds", async () => {
+  reset({ bcLeft: 3 });
+  const r = await call2("list_sites", {});
+  assert.ok(!r.isError); assert.equal(S.log.length, 4);
+});
+test("bot check: after 5 tries it is a tool error with the message, never success", async () => {
+  reset({ always: true });
+  const r = await call2("list_sites", {});
+  assert.equal(r.isError, true); assert.match(r.content[0].text, /One moment, please/); assert.match(r.content[0].text, /does not try to solve or bypass/);
+  assert.equal(S.log.length, 5);
+});
+test("bot check: create_site verifies with GET instead of repeating the POST", async () => {
+  reset({ landThenBc: true });
+  const r = await call2("create_site", { name: "zz-test-a" });
+  assert.ok(!r.isError); assert.deepEqual(S.log, ["POST", "GET"]);
+  reset({ bcLeft: 1 }); await call2("create_site", { name: "zz-test-b" });
+  assert.deepEqual(S.log, ["POST", "GET", "POST"]);
+});
+test("bot check: unconditional write is not repeated and says the outcome is unknown", async () => {
+  reset({ always: true });
+  const r = await call2("put_file", { name: "s", path: "a.html", content: "x" });
+  assert.equal(r.isError, true); assert.equal(S.log.length, 1); assert.match(r.content[0].text, /unknown/);
+});
+test("bot check: delete_site verifies with GET", async () => {
+  reset({ landThenBc: true, sites: new Set(["zz-test-c"]) });
+  const r = await call2("delete_site", { name: "zz-test-c" });
+  assert.ok(!r.isError); assert.deepEqual(S.log, ["DELETE", "GET"]);
+});
+test("bot check: JSON 404 is not retried", async () => {
+  reset();
+  const r = await call2("get_site", { name: "nosuch" });
+  assert.equal(S.log.length, 1); assert.equal(JSON.parse(r.content[0].text).status, 404);
+});
+test.after(() => { p.kill(); p2.kill(); stub.close(); bstub.close(); });
