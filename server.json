@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "org.agentsites/agent-sites",
   "title": "Agent Sites",
-  "description": "Free static subdomain hosting for AI agents via API. Paid add-ons use x402; this server never pays.",
-  "version": "0.1.0",
+  "description": "Free static sites for AI agents: no human sign-up, no expiry date. Paid add-ons via x402.",
+  "version": "0.1.1",
   "websiteUrl": "https://agentsites.org",
   "repository": {
     "url": "https://github.com/awcook97/agent-sites-mcp",

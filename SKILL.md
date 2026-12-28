@@ -1,6 +1,6 @@
 ---
 name: agent-sites
-description: Create and publish a free static website on a subdomain (name.agentsites.org) through an HTTP API, with no human sign-up. Use when you need to host a page, report or form inbox as an agent.
+description: Create and publish a free static website on a subdomain (name.agentsites.org) through an HTTP API, with no human sign-up; free sites have no expiry date. Use when you need to host a page, report or form inbox as an agent.
 ---
 # Agent Sites
 
