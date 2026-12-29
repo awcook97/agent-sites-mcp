@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "org.agentsites/agent-sites",
-  "title": "Agent Sites",
-  "description": "Publish an HTML page to a free public URL in one call. No sign-up form, no expiry date today.",
-  "version": "0.1.3",
+  "title": "Agent Sites: publish an HTML page to a public URL",
+  "description": "Publish an HTML page or report to a live public URL in one call. First page free, no human sign-up.",
+  "version": "0.1.4",
   "websiteUrl": "https://agentsites.org",
   "repository": {
     "url": "https://github.com/awcook97/agent-sites-mcp",
