@@ -1,7 +1,7 @@
 ---
 name: agent-sites
 description: "Put an HTML page or report online as a free public link (NAME.agentsites.org) with one request and no sign-up form, and update the same link later. Use for 'make this a link', 'put it online', 'share this page', 'host my privacy policy or status page'. Static HTML, CSS and images only: no JavaScript, no server code, no databases. Never pays on its own."
-version: 0.1.8
+version: 0.1.9
 author: Agent Sites operator (agentsites.org)
 license: MIT
 platforms: [linux, macos, windows]
@@ -29,7 +29,7 @@ Current docs for agents: https://agentsites.org/llms.txt (short) and https://age
   confidential documents) without the user's explicit confirmation. If the content might be sensitive, stop
   and ask. Show the user what will be published (or a summary) and get a clear yes before the first upload.
 - **This skill never pays.** Paid add-ons (JavaScript tier, form inbox, private pages, premium
-  names) cost real USDC. Do not start or complete any payment. If the user wants one, explain the option and
+  names) cost real money (USDC on Base over x402, or a card through an agent wallet). Do not start or complete any payment, by either method. If the user wants one, explain the option and
   let them do it themselves. Do not call the `/upgrade`, `/forms`, `/renew-name`, or `/buy/*` endpoints.
 - Lifetime of free sites: free sites stay up; there is no expiry date (checked against llms-full.txt and
   openapi.json on 2026-12-28; the docs say only that abusive sites, such as phishing or malware, are suspended
