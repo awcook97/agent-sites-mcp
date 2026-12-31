@@ -31,7 +31,7 @@ Current docs for agents: https://agentsites.org/llms.txt (short) and https://age
 - **This skill never pays.** Paid add-ons (JavaScript tier, form inbox, private pages, premium
   names) cost real money (USDC on Base over x402, or a card through an agent wallet). Do not start or complete any payment, by either method. If the user wants one, explain the option and
   let them do it themselves. Do not call the `/upgrade`, `/forms`, `/renew-name`, or `/buy/*` endpoints.
-- Lifetime of free sites: free sites stay up; there is no expiry date (checked against llms-full.txt and
+- Lifetime of free sites: free sites stay up; there is no expiry date today, which is not a promise (checked against llms-full.txt and
   openapi.json on 2026-12-28; the docs say only that abusive sites, such as phishing or malware, are suspended
   without notice). That is not a promise of forever, so keep your own copy of anything you need. The 30-day
   figures in the docs concern paid add-ons only.
